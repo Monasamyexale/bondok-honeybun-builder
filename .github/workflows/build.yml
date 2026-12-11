@@ -25,7 +25,10 @@ jobs:
           # A pipeline that compiles and does not test is how a green build
           # ships a broken app.
           flutter test --exclude-tags golden
-          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-name 0.1.${{ github.run_number }} --build-number ${{ github.run_number }}
+          # versionCode must never go backwards: Android refuses to install over a
+          # higher one, and builds up to 0.1.20 shipped as 2016, 2019, 2020.
+          # So every code is 2000 + the run number and only ever climbs.
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-name 0.1.${{ github.run_number }} --build-number ${{ 2000 + github.run_number }}
       - name: Sign
         working-directory: src
         run: |
@@ -35,6 +38,8 @@ jobs:
             $BT/zipalign -f -p 4 "$1" /tmp/aligned.apk
             $BT/apksigner sign --ks /tmp/ks.jks --ks-key-alias "${{ secrets.KEY_ALIAS }}" --ks-pass pass:"${{ secrets.KEYSTORE_PASSWORD }}" --out "$2" /tmp/aligned.apk
             $BT/apksigner verify --print-certs "$2" | head -3
+            echo "--- manifest of $2:"
+            $BT/aapt dump badging "$2" | head -1
           }
           sign build/app/outputs/flutter-apk/app-arm64-v8a-release.apk bondok-honeybun.apk
           sign build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk bondok-honeybun-arm32.apk
