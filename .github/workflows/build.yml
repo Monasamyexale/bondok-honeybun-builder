@@ -22,7 +22,7 @@ jobs:
           flutter pub get
           dart run build_runner build
           flutter analyze --no-fatal-infos
-          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }}
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-name 0.1.${{ github.run_number }} --build-number ${{ github.run_number }}
       - name: Sign
         working-directory: src
         run: |
@@ -44,6 +44,6 @@ jobs:
           V=0.1.${{ github.run_number }}
           cp bondok-honeybun.apk bondok-honeybun-$V.apk
           cp bondok-honeybun-arm32.apk bondok-honeybun-$V-arm32.apk
-          gh release create v$V bondok-honeybun-$V.apk bondok-honeybun-$V-arm32.apk -R Monasamyexale/bondok-honeybun-releases --prerelease --title "Bondok HoneyBun $V" --notes "commit ${{ github.sha }}" || true
-          gh release view apk-newest -R Monasamyexale/bondok-honeybun-releases >/dev/null 2>&1 || gh release create apk-newest -R Monasamyexale/bondok-honeybun-releases --prerelease --title "Bondok HoneyBun latest" --notes "always the newest build"
+          gh release create v$V bondok-honeybun-$V.apk bondok-honeybun-$V-arm32.apk -R Monasamyexale/bondok-honeybun-releases --prerelease --title "HoneyBun $V" --notes "commit ${{ github.sha }}" || true
+          gh release view apk-newest -R Monasamyexale/bondok-honeybun-releases >/dev/null 2>&1 || gh release create apk-newest -R Monasamyexale/bondok-honeybun-releases --prerelease --title "HoneyBun latest" --notes "always the newest build"
           gh release upload apk-newest bondok-honeybun.apk bondok-honeybun-arm32.apk -R Monasamyexale/bondok-honeybun-releases --clobber
