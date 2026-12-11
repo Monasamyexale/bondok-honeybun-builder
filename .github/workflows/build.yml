@@ -1,0 +1,49 @@
+name: build-apk
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch the private source
+        run: |
+          git clone --depth 1 "https://x-access-token:${{ secrets.SOURCE_TOKEN }}@github.com/Monasamyexale/bondok-honeybun.git" src
+          cd src && git log --oneline -1
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.50.3', channel: stable, cache: true }
+      - name: Build
+        working-directory: src
+        run: |
+          flutter pub get
+          dart run build_runner build
+          flutter analyze --no-fatal-infos
+          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 --build-number ${{ github.run_number }}
+      - name: Sign
+        working-directory: src
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > /tmp/ks.jks
+          sign() {
+            $BT/zipalign -f -p 4 "$1" /tmp/aligned.apk
+            $BT/apksigner sign --ks /tmp/ks.jks --ks-key-alias "${{ secrets.KEY_ALIAS }}" --ks-pass pass:"${{ secrets.KEYSTORE_PASSWORD }}" --out "$2" /tmp/aligned.apk
+            $BT/apksigner verify --print-certs "$2" | head -3
+          }
+          sign build/app/outputs/flutter-apk/app-arm64-v8a-release.apk bondok-honeybun.apk
+          sign build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk bondok-honeybun-arm32.apk
+          sha256sum bondok-honeybun.apk bondok-honeybun-arm32.apk
+      - name: Release
+        working-directory: src
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          V=0.1.${{ github.run_number }}
+          cp bondok-honeybun.apk bondok-honeybun-$V.apk
+          cp bondok-honeybun-arm32.apk bondok-honeybun-$V-arm32.apk
+          gh release create v$V bondok-honeybun-$V.apk bondok-honeybun-$V-arm32.apk -R Monasamyexale/bondok-honeybun-releases --prerelease --title "Bondok HoneyBun $V" --notes "commit ${{ github.sha }}" || true
+          gh release view apk-newest -R Monasamyexale/bondok-honeybun-releases >/dev/null 2>&1 || gh release create apk-newest -R Monasamyexale/bondok-honeybun-releases --prerelease --title "Bondok HoneyBun latest" --notes "always the newest build"
+          gh release upload apk-newest bondok-honeybun.apk bondok-honeybun-arm32.apk -R Monasamyexale/bondok-honeybun-releases --clobber
